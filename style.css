@@ -1,0 +1,356 @@
+* {
+    box-sizing: border-box;
+    font-family: 'Consolas', monospace;
+}
+
+body {
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
+    color: white;
+    margin: 0;
+    padding: 20px;
+}
+
+.container {
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.status-bar {
+    display: flex;
+    justify-content: space-around;
+    background: rgba(255,255,255,0.1);
+    padding: 15px;
+    border-radius: 10px;
+    margin-bottom: 20px;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+.level-panel {
+    background: #fff;
+    color: #333;
+    padding: 20px;
+    border-radius: 10px;
+    margin-bottom: 15px;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+}
+
+.level-panel h2 {
+    color: #2a5298;
+    margin: 0 0 10px 0;
+}
+
+#editor {
+    height: 250px;
+    border-radius: 10px;
+    margin-bottom: 15px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.5);
+}
+
+.btn-group {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
+button {
+    padding: 12px 24px;
+    font-size: 16px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: transform 0.2s;
+}
+
+button:hover {
+    transform: scale(1.05);
+}
+
+#run-btn {
+    background: #4CAF50;
+    color: white;
+    flex: 1;
+}
+
+#hint-btn {
+    background: #ff9800;
+    color: white;
+}
+
+.output-panel {
+    background: #1a1a1a;
+    padding: 15px;
+    border-radius: 10px;
+    min-height: 80px;
+}
+
+#output {
+    color: #00ff00;
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.success {
+    animation: pulse 0.5s;
+    background: #4CAF50 !important;
+}
+
+/* 关卡面板成功状态：文字变白更清晰 */
+.level-panel.success {
+    color: #fff !important;
+    border: 3px solid #2e7d32;
+    animation: panelSuccess 0.6s ease;
+}
+.level-panel.success h2 {
+    color: #fff !important;
+}
+
+@keyframes pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.02); }
+}
+
+@keyframes panelSuccess {
+    0%   { transform: scale(1); box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+    40%  { transform: scale(1.04); box-shadow: 0 10px 25px rgba(76,175,80,0.55); }
+    100% { transform: scale(1); box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+}
+
+/* 失败抖动 */
+.level-panel.shake {
+    animation: shakeX 0.45s cubic-bezier(.36,.07,.19,.97) both;
+    border: 3px solid #d32f2f;
+}
+@keyframes shakeX {
+    10%, 90% { transform: translateX(-2px); }
+    20%, 80% { transform: translateX(4px); }
+    30%, 50%, 70% { transform: translateX(-8px); }
+    40%, 60% { transform: translateX(8px); }
+}
+
+.error {
+    color: #ff5252 !important;
+}
+
+/* ===== 视图切换（单文件内嵌两个页面） ===== */
+.view {
+    display: none;
+    animation: viewFade 0.25s ease both;
+}
+.view.active {
+    display: block;
+}
+@keyframes viewFade {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+/* 游戏页顶部的地图入口按钮（由 a 改成 button 后保持一致样式） */
+button.map-link {
+    font: inherit;
+    border: 1px solid rgba(255,255,255,0.3);
+    background: rgba(255,255,255,0.15);
+    cursor: pointer;
+}
+button.back-btn {
+    font: inherit;
+    border: none;
+    background: #fff;
+    color: #2a5298;
+    cursor: pointer;
+}
+
+/* ================== 关卡地图页 ================== */
+.map-page body {
+    min-height: 100vh;
+}
+
+.map-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+.map-header h1 {
+    margin: 0;
+    font-size: 26px;
+    color: #fff;
+}
+.back-btn {
+    display: inline-block;
+    background: #fff;
+    color: #2a5298;
+    padding: 8px 18px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-weight: bold;
+    transition: transform 0.2s;
+}
+.back-btn:hover {
+    transform: scale(1.05);
+    background: #eef2ff;
+}
+
+/* 地图容器：两行棋盘布局 */
+.map-container {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 32px 20px;
+    padding: 30px 20px;
+    margin: 20px 0;
+    background: rgba(255,255,255,0.06);
+    border-radius: 16px;
+    position: relative;
+}
+
+/* 关卡节点 */
+.level-node {
+    position: relative;
+    background: #fff;
+    color: #333;
+    border-radius: 16px;
+    padding: 22px 12px 16px 12px;
+    text-align: center;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+    user-select: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    min-height: 120px;
+    border: 3px solid transparent;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.level-node .icon,
+.level-node .check,
+.level-node .lock {
+    font-size: 34px;
+    line-height: 1;
+}
+.level-node .check { color: #2e7d32; }
+.level-node .lock  { opacity: 0.8; }
+
+.level-node .lvl {
+    font-weight: bold;
+    font-size: 14px;
+    color: #2a5298;
+    margin-top: 2px;
+}
+.level-node .title {
+    font-size: 13px;
+    color: #555;
+    line-height: 1.3;
+}
+
+/* 解锁 & 当前：可点击 */
+.level-node.unlocked,
+.level-node.current,
+.level-node.passed {
+    cursor: pointer;
+}
+.level-node.unlocked:hover,
+.level-node.current:hover,
+.level-node.passed:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 28px rgba(0,0,0,0.35);
+}
+
+/* 各状态样式 */
+.level-node.unlocked {
+    border-color: #ff9800;
+}
+.level-node.current {
+    border-color: #2196F3;
+    box-shadow: 0 0 0 5px rgba(33,150,243,0.25), 0 6px 18px rgba(0,0,0,0.25);
+    animation: currentGlow 1.6s ease-in-out infinite alternate;
+}
+@keyframes currentGlow {
+    from { box-shadow: 0 0 0 5px rgba(33,150,243,0.2), 0 6px 18px rgba(0,0,0,0.25); }
+    to   { box-shadow: 0 0 0 8px rgba(33,150,243,0.4), 0 6px 18px rgba(0,0,0,0.25); }
+}
+.level-node.passed {
+    border-color: #4CAF50;
+    background: linear-gradient(180deg, #e8f5e9, #fff);
+}
+.level-node.passed .lvl { color: #2e7d32; }
+
+.level-node.locked {
+    background: #bdbdbd;
+    color: #666;
+    cursor: not-allowed;
+    opacity: 0.85;
+    border-color: #9e9e9e;
+}
+.level-node.locked .lvl,
+.level-node.locked .title { color: #666; }
+
+/* 图例 */
+.map-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    justify-content: center;
+    color: #fff;
+    font-size: 14px;
+    padding: 14px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 10px;
+}
+.legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+.legend-dot {
+    display: inline-block;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+}
+.legend-dot.unlocked { background: #ff9800; }
+.legend-dot.passed   { background: #4CAF50; }
+.legend-dot.current  { background: #2196F3; box-shadow: 0 0 0 3px rgba(33,150,243,0.4); }
+.legend-dot.locked   { background: #bdbdbd; }
+
+/* 游戏页顶部的地图入口按钮 */
+.map-link-bar {
+    text-align: right;
+    margin-bottom: 12px;
+}
+.map-link {
+    display: inline-block;
+    background: rgba(255,255,255,0.15);
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 8px;
+    text-decoration: none;
+    font-weight: bold;
+    font-size: 14px;
+    border: 1px solid rgba(255,255,255,0.3);
+    transition: all 0.2s;
+}
+.map-link:hover {
+    background: rgba(255,255,255,0.28);
+    transform: translateY(-1px);
+}
+
+/* 手机适配：2 列 */
+@media (max-width: 640px) {
+    .map-container {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 24px 16px;
+        padding: 20px 14px;
+    }
+    .level-node {
+        min-height: 110px;
+        padding: 18px 10px 14px 10px;
+    }
+    .level-node .icon,
+    .level-node .check,
+    .level-node .lock { font-size: 28px; }
+}

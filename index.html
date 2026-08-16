@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+    <meta charset="UTF-8">
+    <title>C++学习闯关</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- 引入代码编辑器 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.0/ace.js"></script>
+</head>
+<body>
+    <div class="container">
+        <!-- ===== 游戏视图 ===== -->
+        <div class="view active" id="game-view">
+            <!-- 顶部：关卡地图入口 -->
+            <div class="map-link-bar">
+                <button type="button" class="map-link" id="open-map-btn">🗺️ 关卡地图</button>
+            </div>
+            <!-- 顶部状态栏 -->
+            <div class="status-bar">
+                <span>🏆 等级: <span id="level">1</span></span>
+                <span>⭐ 经验: <span id="exp">0</span>/100</span>
+                <span>❤️ 生命: <span id="life">3</span></span>
+            </div>
+            <!-- 关卡信息 -->
+            <div class="level-panel">
+                <h2 id="level-title">第1关：Hello World</h2>
+                <p id="level-desc">修改下面代码，让它输出 "Hello World"</p>
+            </div>
+            <!-- 代码编辑器 -->
+            <div id="editor">#include <iostream>
+using namespace std;
+int main() {
+    cout << ___ << endl;  // 在这里填空
+    return 0;
+}</div>
+            <!-- 操作按钮 -->
+            <div class="btn-group">
+                <button id="run-btn">▶️ 运行代码</button>
+                <button id="hint-btn">💡 提示</button>
+            </div>
+            <!-- 输出结果 -->
+            <div class="output-panel">
+                <h3>运行结果：</h3>
+                <pre id="output">等待运行...</pre>
+            </div>
+        </div>
+
+        <!-- ===== 关卡地图视图 ===== -->
+        <div class="view" id="map-view">
+            <header class="map-header">
+                <h1>🗺️ C++ 闯关地图</h1>
+                <button type="button" class="back-btn" id="open-game-btn">← 返回游戏</button>
+            </header>
+
+            <div class="status-bar" style="margin-top: 20px;">
+                <span>🏆 等级: <span id="map-level">1</span></span>
+                <span>⭐ 经验: <span id="map-exp">0</span>/100</span>
+                <span>❤️ 生命: <span id="map-life">3</span></span>
+                <span>📍 进度: <span id="map-progress">0</span>/<span id="map-total">8</span></span>
+            </div>
+
+            <div class="map-container" id="map-container"></div>
+
+            <div class="map-legend">
+                <span class="legend-item"><span class="legend-dot unlocked"></span> 已解锁</span>
+                <span class="legend-item"><span class="legend-dot passed"></span> 已通关</span>
+                <span class="legend-item"><span class="legend-dot current"></span> 当前关</span>
+                <span class="legend-item"><span class="legend-dot locked"></span> 未解锁</span>
+            </div>
+        </div>
+    </div>
+
+    <script src="script.js"></script>
+</body>
+</html>
