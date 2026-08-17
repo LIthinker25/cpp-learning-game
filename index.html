@@ -21,27 +21,43 @@
                 <span>⭐ 经验: <span id="exp">0</span>/100</span>
                 <span>❤️ 生命: <span id="life">3</span></span>
             </div>
-            <!-- 关卡信息 -->
-            <div class="level-panel">
-                <h2 id="level-title">第1关：Hello World</h2>
-                <p id="level-desc">修改下面代码，让它输出 "Hello World"</p>
+            <!-- 进度指示器 -->
+            <div class="progress-steps">
+                <div class="step active" id="step-1">📖 学习</div>
+                <div class="step" id="step-2">❓ 测试</div>
+                <div class="step" id="step-3">💻 实战</div>
             </div>
-            <!-- 代码编辑器 -->
-            <div id="editor">#include <iostream>
-using namespace std;
-int main() {
-    cout << ___ << endl;  // 在这里填空
-    return 0;
-}</div>
-            <!-- 操作按钮 -->
-            <div class="btn-group">
-                <button id="run-btn">▶️ 运行代码</button>
-                <button id="hint-btn">💡 提示</button>
+
+            <!-- 阶段1：知识点讲解 -->
+            <div id="knowledge-panel" class="stage-panel">
+                <h2 id="level-title">第1关</h2>
+                <div id="knowledge-content"></div>
+                <button id="next-to-quiz-btn" class="next-btn">开始测试 →</button>
             </div>
-            <!-- 输出结果 -->
-            <div class="output-panel">
-                <h3>运行结果：</h3>
-                <pre id="output">等待运行...</pre>
+
+            <!-- 阶段2：选择题 -->
+            <div id="quiz-panel" class="stage-panel hidden">
+                <h2>💡 知识小测试</h2>
+                <div id="quiz-content"></div>
+                <div id="quiz-feedback"></div>
+                <button id="next-to-code-btn" class="next-btn hidden">进入实战 →</button>
+            </div>
+
+            <!-- 阶段3：代码实战 -->
+            <div id="code-panel" class="stage-panel hidden">
+                <div class="level-panel">
+                    <h2 id="code-level-title"></h2>
+                    <p id="level-desc"></p>
+                </div>
+                <div id="editor"></div>
+                <div class="btn-group">
+                    <button id="run-btn">▶️ 运行代码</button>
+                    <button id="hint-btn">💡 提示</button>
+                </div>
+                <div class="output-panel">
+                    <h3>运行结果：</h3>
+                    <pre id="output">等待运行...</pre>
+                </div>
             </div>
         </div>
 
@@ -49,16 +65,41 @@ int main() {
         <div class="view" id="map-view">
             <header class="map-header">
                 <h1>🗺️ C++ 闯关地图</h1>
-                <button type="button" class="back-btn" id="open-game-btn">← 返回游戏</button>
+                <div class="map-header-btns">
+                    <button type="button" class="stats-btn" id="open-stats-btn">📊 存档管理</button>
+                    <button type="button" class="back-btn" id="open-game-btn">← 返回游戏</button>
+                </div>
             </header>
 
-            <div class="status-bar" style="margin-top: 20px;">
-                <span>🏆 等级: <span id="map-level">1</span></span>
-                <span>⭐ 经验: <span id="map-exp">0</span>/100</span>
-                <span>❤️ 生命: <span id="map-life">3</span></span>
-                <span>📍 进度: <span id="map-progress">0</span>/<span id="map-total">8</span></span>
+            <!-- 用户信息栏 -->
+            <div class="user-header">
+                <div class="user-info">
+                    <div class="avatar">👤</div>
+                    <div class="user-stats">
+                        <div class="user-name">冒险者</div>
+                        <div class="level-badge">Lv.<span id="map-level">1</span></div>
+                    </div>
+                </div>
+                <div class="progress-summary">
+                    <div class="stat-item">
+                        <span class="stat-icon">⭐</span>
+                        <span><span id="map-exp">0</span> EXP</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-icon">❤️</span>
+                        <span id="map-life">3</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-icon">🏆</span>
+                        <span><span id="map-progress">0</span>/<span id="map-total">57</span></span>
+                    </div>
+                </div>
             </div>
 
+            <!-- 章节导航标签 -->
+            <div class="chapter-tabs" id="chapter-tabs"></div>
+
+            <!-- 关卡地图主体 -->
             <div class="map-container" id="map-container"></div>
 
             <div class="map-legend">
@@ -70,6 +111,38 @@ int main() {
         </div>
     </div>
 
+    <!-- 关卡详情弹窗（地图外层，全局遮罩） -->
+    <div class="level-modal" id="level-modal">
+        <div class="modal-content">
+            <button class="close-btn" id="close-modal" type="button">✕</button>
+            <div class="modal-header">
+                <span class="modal-difficulty" id="modal-difficulty"></span>
+                <h2 id="modal-title"></h2>
+            </div>
+            <p id="modal-desc"></p>
+            <div class="modal-status" id="modal-status"></div>
+            <button class="start-btn" id="start-level-btn" type="button">开始挑战 →</button>
+        </div>
+    </div>
+
+    <!-- 存档管理弹窗（统计/成就/导出/导入/重置） -->
+    <div class="level-modal" id="stats-modal">
+        <div class="modal-content stats-modal-content">
+            <button class="close-btn" id="close-stats" type="button">✕</button>
+            <h2>📊 存档管理</h2>
+            <div id="stats-content"></div>
+            <div class="save-actions">
+                <button type="button" class="save-btn export" id="export-btn">📤 导出存档</button>
+                <button type="button" class="save-btn import" id="import-btn">📥 导入存档</button>
+                <button type="button" class="save-btn reset" id="reset-btn">🗑️ 重置进度</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 成就解锁提示浮窗 -->
+    <div class="achievement-toast" id="achievement-toast"></div>
+
+    <script src="levels.js"></script>
     <script src="script.js"></script>
 </body>
 </html>
