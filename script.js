@@ -22,29 +22,10 @@ let gameState = {
     life: 3
 };
 
-// ========== 通关记录 & 成就 ==========
-let levelRecords = {};      // { "0": {passed, bestAttempts, bestTime, stars, totalAttempts, quizPerfect}, ... }
-let achievements = {};       // { "first_clear": true, ... }
+// ========== 通关记录 ==========
+let levelRecords = {};      // { "0": {passed, bestAttempts, bestTime, stars, totalAttempts}, ... }
 let levelStartTime = null;  // 当前关卡进入代码阶段的时间戳
 let levelCodeAttempts = 0;   // 本次进入该关卡的代码尝试次数
-let lastQuizPerfect = false; // 本次 quiz 是否全对
-
-const ACHIEVEMENT_DEFS = [
-    { id: 'first_clear',      icon: '🎯', name: '初出茅庐',   desc: '通关第1关' },
-    { id: 'chapter1_clear',   icon: '🏝️', name: '语法入门',   desc: '第一章全部通关' },
-    { id: 'chapter2_clear',   icon: '🏔️', name: '流程掌控',   desc: '第二章全部通关' },
-    { id: 'chapter3_clear',   icon: '🔧', name: '函数大师',   desc: '第三章全部通关' },
-    { id: 'chapter4_clear',   icon: '📍', name: '指针行者',   desc: '第四章全部通关' },
-    { id: 'chapter5_clear',   icon: '🏗️', name: '面向对象',   desc: '第五章全部通关' },
-    { id: 'chapter6_clear',   icon: '📦', name: 'STL达人',    desc: '第六章全部通关' },
-    { id: 'chapter7_clear',   icon: '⚡', name: '进阶高手',   desc: '第七章全部通关' },
-    { id: 'all_clear',        icon: '👑', name: '通关大师',   desc: '全部关卡通关' },
-    { id: 'no_mistake',       icon: '✨', name: '零失误',     desc: '某关 quiz全对 + 代码一次通过(3星)' },
-    { id: 'speedrun',         icon: '⏱️', name: '速通达人',   desc: '某关60秒内通关' },
-    { id: 'star_collector',   icon: '⭐', name: '星辰收集',   desc: '累计获得50颗星' },
-    { id: 'persistent',       icon: '💪', name: '坚持不懈',   desc: '累计通关30关' },
-    { id: 'comeback',         icon: '🔥', name: '涅槃重生',   desc: '生命耗尽重置后再次通关' }
-];
 
 // ========== DOM 引用 ==========
 const levelEl = document.getElementById('level');
@@ -90,7 +71,6 @@ function loadKnowledgeStage() {
     document.getElementById('knowledge-content').innerHTML = level.knowledge.content;
     // 重置本次关卡的追踪变量
     levelCodeAttempts = 0;
-    lastQuizPerfect = false;
     levelStartTime = null;
     showStage('knowledge');
 }
@@ -185,9 +165,6 @@ function checkQuizAnswers() {
     const submitBtn = document.querySelector('.submit-quiz-btn');
     if (submitBtn) submitBtn.disabled = true;
 
-    // 记录本次 quiz 是否全对（用于"零失误"成就判定）
-    lastQuizPerfect = allCorrect;
-
     // 延迟后进入下一阶段
     setTimeout(() => {
         if (allCorrect) {
@@ -219,7 +196,8 @@ function loadCodeStage() {
     showStage('code');
 }
 
-// ========== 运行代码：Piston v2 → v1 → 本地校验 ==========
+// ========== 运行代码：Piston v1 API + 本地校验降级 ==========
+// 注：Piston v2 公共 API 已于 2026/2/15 改为白名单制，只保留 v1 可用
 async function runCode() {
     const code = editor.getValue();
     const lv = levels[currentLevel].code;
@@ -239,28 +217,31 @@ async function runCode() {
     outputPanelEl.className = 'output-panel';
     runBtn.disabled = true;
 
-    let executionResult = null;
     const stdin = lv.code.testInput || '';
 
-    // 1) Piston v2
+    // 直接调用 Piston v1 API（原生 fetch，简化风格）
+    let executionResult;
     try {
-        executionResult = await runByPistonV2(code, stdin);
-    } catch (e) {
-        executionResult = { mode: 'cloud', err: e.message };
+        const response = await fetch('https://emkc.org/api/v1/piston/execute', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                language: 'cpp',
+                source: code,
+                stdin: stdin || ''
+            })
+        });
+        const result = await response.json();
+        const output = result.stdout || result.stderr || result.message || '无输出';
+        executionResult = { mode: 'cloud', output };
+    } catch (error) {
+        executionResult = { mode: 'cloud', err: error.message || '网络错误' };
     }
 
-    // 2) v2 失败，尝试 v1
-    if (executionResult.err) {
-        try {
-            executionResult = await runByPistonV1(code, stdin);
-        } catch (e) {
-            executionResult = { mode: 'cloud', err: e.message };
-        }
-    }
-
-    // 3) 云端都失败：本地校验降级
+    // 云端失败：本地校验降级
     let useLocal = false;
     if (executionResult.err) {
+        outputEl.textContent = "⏳ 云端不可用，使用本地校验...";
         const local = lv.localValidate(code);
         if (local.pass) {
             executionResult = {
@@ -282,30 +263,6 @@ async function runCode() {
     checkLevelComplete(executionResult.output, useLocal);
 }
 
-async function runByPistonV2(code, stdin) {
-    const resp = await fetch('https://emkc.org/api/v2/piston/execute', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ language: 'cpp', version: '10.2.0', files: [{ content: code }], stdin: stdin || '' })
-    });
-    if (!resp.ok) throw new Error('Piston v2: HTTP ' + resp.status);
-    const data = await resp.json();
-    const output = ((data.run && data.run.stdout) || '') + ((data.run && data.run.stderr) || '');
-    return { mode: 'cloud', output: output || (data.message || '') };
-}
-
-async function runByPistonV1(code, stdin) {
-    const resp = await fetch('https://emkc.org/api/v1/piston/execute', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ language: 'cpp', source: code, stdin: stdin || '' })
-    });
-    if (!resp.ok) throw new Error('Piston v1: HTTP ' + resp.status);
-    const data = await resp.json();
-    const output = (data.stdout || '') + (data.stderr || '');
-    return { mode: 'cloud', output: output || (data.message || '') };
-}
-
 // ========== 通关判定 ==========
 function checkLevelComplete(output, useLocal) {
     const level = levels[currentLevel];
@@ -321,23 +278,13 @@ function checkLevelComplete(output, useLocal) {
         }
         playSuccessSound();
 
-        // 记录通关数据 & 星数 & 成就
-        const result = recordLevelClear(currentLevel, levelCodeAttempts, lastQuizPerfect, levelStartTime);
+        // 记录通关数据 & 星数
+        const result = recordLevelClear(currentLevel, levelCodeAttempts, levelStartTime);
 
         gameState.exp += 30;
         updateStatus();
 
-        const starStr = '⭐'.repeat(result.stars) + '☆'.repeat(3 - result.stars);
-        setTimeout(() => {
-            alert(`🎉 恭喜通关！获得30经验值！\n${starStr} 评级 ${result.stars}星\n⏱️ 用时 ${result.timeSec}秒 | 尝试 ${levelCodeAttempts}次`);
-            if (currentLevel < levels.length - 1) {
-                currentLevel++;
-                saveProgress();
-                setTimeout(() => loadKnowledgeStage(), 300);
-            } else {
-                alert("🏆 太棒了！你已经完成所有关卡！");
-            }
-        }, 400);
+        setTimeout(() => showLevelClearModal(result), 400);
     } else {
         outputEl.classList.add('error');
         if (levelPanelEl) {
@@ -353,8 +300,6 @@ function checkLevelComplete(output, useLocal) {
         if (gameState.life <= 0) {
             setTimeout(() => {
                 alert("💔 生命值耗尽！即将重新开始");
-                // 标记"涅槃重生"待解锁：重置后通关任意一关即可触发
-                gameState.comebackPending = true;
                 gameState.life = 3;
                 gameState.level = 1;
                 gameState.exp = 0;
@@ -366,77 +311,62 @@ function checkLevelComplete(output, useLocal) {
     }
 }
 
-// ========== 通关记录 & 成就计算 ==========
+// ========== 通关记录计算 ==========
 // 记录单关通关数据，返回 { stars, timeSec }
-function recordLevelClear(idx, attempts, quizPerfect, startTime) {
+function recordLevelClear(idx, attempts, startTime) {
     const timeSec = startTime ? Math.max(1, Math.round((Date.now() - startTime) / 1000)) : 0;
-    // 星数：3星=quiz全对+1次过；2星=2~3次或quiz有错一次内；1星=4+次
+    // 星数：3星=1次过；2星=2~3次；1星=4+次
     let stars = 1;
-    if (attempts <= 1 && quizPerfect) stars = 3;
+    if (attempts <= 1) stars = 3;
     else if (attempts <= 3) stars = 2;
 
-    const prev = levelRecords[idx] || { passed: false, bestAttempts: 999, bestTime: 999999, stars: 0, totalAttempts: 0, quizPerfect: false };
+    const prev = levelRecords[idx] || { passed: false, bestAttempts: 999, bestTime: 999999, stars: 0, totalAttempts: 0 };
     levelRecords[idx] = {
         passed: true,
         bestAttempts: Math.min(prev.bestAttempts === 999 ? attempts : prev.bestAttempts, attempts),
         bestTime: Math.min(prev.bestTime === 999999 ? timeSec : prev.bestTime, timeSec),
         stars: Math.max(prev.stars || 0, stars),
-        totalAttempts: (prev.totalAttempts || 0) + attempts,
-        quizPerfect: (prev.quizPerfect || false) || quizPerfect
+        totalAttempts: (prev.totalAttempts || 0) + attempts
     };
     saveProgress();
-    checkAndUnlockAchievements(idx, stars, timeSec, quizPerfect, attempts);
     return { stars, timeSec };
 }
 
-// 成就解锁检查
-function checkAndUnlockAchievements(idx, stars, timeSec, quizPerfect, attempts) {
-    const newly = [];
-    const unlock = (id) => { if (!achievements[id]) { achievements[id] = true; newly.push(id); } };
-
-    const completedCount = Object.values(levelRecords).filter(r => r.passed).length;
-    const totalStars = Object.values(levelRecords).reduce((s, r) => s + (r.stars || 0), 0);
-
-    if (completedCount >= 1) unlock('first_clear');
-    if (completedCount >= 30) unlock('persistent');
-    if (totalStars >= 50) unlock('star_collector');
-    if (stars === 3 && quizPerfect && attempts <= 1) unlock('no_mistake');
-    if (timeSec > 0 && timeSec <= 60) unlock('speedrun');
-    if (gameState.comebackPending) { unlock('comeback'); gameState.comebackPending = false; }
-
-    // 按章节分组检查全通关
-    const chapters = [];
-    const chapterMap = {};
-    levels.forEach((lv, i) => {
-        const ch = lv.chapter || '未分类';
-        if (!chapterMap[ch]) { chapterMap[ch] = []; chapters.push(ch); }
-        chapterMap[ch].push(i);
-    });
-    chapters.forEach((ch, ci) => {
-        const allPassed = chapterMap[ch].every(i => levelRecords[i] && levelRecords[i].passed);
-        if (allPassed && ci < 7) unlock('chapter' + (ci + 1) + '_clear');
-    });
-    // 全通关
-    if (levels.every((_, i) => levelRecords[i] && levelRecords[i].passed)) unlock('all_clear');
-
-    if (newly.length) {
-        saveProgress();
-        showAchievementToast(newly);
+// ========== 通关结算弹窗 ==========
+let clearModalNextLevel = -1; // 弹窗点击"下一关"时跳转的目标关卡索引
+function showLevelClearModal(result) {
+    const modal = document.getElementById('clear-modal');
+    if (!modal) {
+        // 兜底：原生 alert
+        alert(`🎉 恭喜通关！获得30经验值！\n${'⭐'.repeat(result.stars)}${'☆'.repeat(3 - result.stars)} ${result.stars}星\n⏱️ 用时 ${result.timeSec}秒 | 尝试 ${levelCodeAttempts}次`);
+        return;
     }
-}
+    const stars = result.stars || 1;
+    document.getElementById('clear-stars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+    document.getElementById('clear-time').textContent = formatTime(result.timeSec || 0);
+    document.getElementById('clear-attempts').textContent = (levelCodeAttempts || 0) + '次';
+    document.getElementById('clear-exp').textContent = '+30 EXP';
 
-// 成就解锁浮窗提示
-function showAchievementToast(achIds) {
-    const toast = document.getElementById('achievement-toast');
-    if (!toast) return;
-    const items = achIds.map(id => {
-        const def = ACHIEVEMENT_DEFS.find(a => a.id === id);
-        return def ? `${def.icon} <b>${def.name}</b>` : id;
-    });
-    toast.innerHTML = `<div class="toast-title">🏆 成就解锁！</div><div class="toast-body">${items.join('<br>')}</div>`;
-    toast.classList.add('show');
-    clearTimeout(toast._timer);
-    toast._timer = setTimeout(() => toast.classList.remove('show'), 4500);
+    const isLast = currentLevel >= levels.length - 1;
+    const nextBtn = document.getElementById('clear-next');
+    const titleEl = document.getElementById('clear-title');
+    if (isLast) {
+        nextBtn.classList.add('hidden');
+        titleEl.textContent = '🏆 全部通关！';
+        clearModalNextLevel = -1;
+    } else {
+        nextBtn.classList.remove('hidden');
+        titleEl.textContent = '🎉 恭喜通关！';
+        clearModalNextLevel = currentLevel + 1;
+        // 预先推进 currentLevel，"下一关"按钮直接加载
+        currentLevel = clearModalNextLevel;
+        saveProgress();
+    }
+    modal.classList.add('show');
+}
+function closeLevelClearModal() {
+    const modal = document.getElementById('clear-modal');
+    if (modal) modal.classList.remove('show');
 }
 
 // ========== 存档管理：导出 / 导入 / 重置 / 统计 ==========
@@ -446,8 +376,7 @@ function exportSave() {
         v: 1,
         state: gameState,
         currentLevel: currentLevel,
-        records: levelRecords,
-        achievements: achievements
+        records: levelRecords
     };
     try {
         return btoa(unescape(encodeURIComponent(JSON.stringify(data))));
@@ -465,7 +394,6 @@ function importSave(code) {
             currentLevel = data.currentLevel;
         }
         levelRecords = data.records || {};
-        achievements = data.achievements || {};
         saveProgress();
         return true;
     } catch (e) {
@@ -478,13 +406,11 @@ function resetProgress() {
     gameState = { level: 1, exp: 0, life: 3 };
     currentLevel = 0;
     levelRecords = {};
-    achievements = {};
     quizAnswers = {};
     try {
         localStorage.removeItem('cppGame_state');
         localStorage.removeItem('cppGame_currentLevel');
         localStorage.removeItem('cppGame_records');
-        localStorage.removeItem('cppGame_achievements');
     } catch (e) {}
 }
 
@@ -521,21 +447,6 @@ function renderStatsContent() {
     html += statCard('⏱️', '总用时', formatTime(totalTime));
     html += statCard('🔄', '总尝试', `${totalAttempts}`);
     html += statCard('🎮', '玩家等级', `Lv.${gameState.level}`);
-    html += '</div>';
-
-    // 成就列表
-    html += '<h3 class="stats-section-title">🎖️ 成就墙</h3>';
-    html += '<div class="achievements-grid">';
-    ACHIEVEMENT_DEFS.forEach(def => {
-        const unlocked = !!achievements[def.id];
-        html += `<div class="achievement-card ${unlocked ? 'unlocked' : 'locked'}">
-            <div class="ach-icon">${unlocked ? def.icon : '🔒'}</div>
-            <div class="ach-info">
-                <div class="ach-name">${def.name}</div>
-                <div class="ach-desc">${def.desc}</div>
-            </div>
-        </div>`;
-    });
     html += '</div>';
 
     // 每关记录列表（仅已通关的）
@@ -590,7 +501,6 @@ function saveProgress() {
         localStorage.setItem('cppGame_state', JSON.stringify(gameState));
         localStorage.setItem('cppGame_currentLevel', String(currentLevel));
         localStorage.setItem('cppGame_records', JSON.stringify(levelRecords));
-        localStorage.setItem('cppGame_achievements', JSON.stringify(achievements));
     } catch (e) {}
 }
 
@@ -612,8 +522,6 @@ function loadProgress() {
         }
         const recStr = localStorage.getItem('cppGame_records');
         if (recStr) { const r = JSON.parse(recStr); if (r && typeof r === 'object') levelRecords = r; }
-        const achStr = localStorage.getItem('cppGame_achievements');
-        if (achStr) { const a = JSON.parse(achStr); if (a && typeof a === 'object') achievements = a; }
     } catch (e) {}
 }
 
@@ -623,6 +531,33 @@ function showHint() {
 }
 
 // ========== 音效 ==========
+// 浏览器策略：首次必须由用户手势触发音频，否则后续 play() 会被静音拦截。
+// 这里在首次 click/keydown/touchstart 时静默预热 AudioContext + 空音频，解锁后续播放。
+let audioUnlocked = false;
+function unlockAudio() {
+    if (audioUnlocked) return;
+    audioUnlocked = true;
+    try {
+        // 1) 预热 AudioContext
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx) {
+            const ctx = new Ctx();
+            if (ctx.state === 'suspended' && typeof ctx.resume === 'function') ctx.resume();
+        }
+        // 2) 播放一个静音 Audio 解锁 HTMLMediaElement 通道
+        const silent = new Audio();
+        silent.volume = 0;
+        const p = silent.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch (e) {}
+    document.removeEventListener('click', unlockAudio);
+    document.removeEventListener('keydown', unlockAudio);
+    document.removeEventListener('touchstart', unlockAudio);
+}
+document.addEventListener('click', unlockAudio);
+document.addEventListener('keydown', unlockAudio);
+document.addEventListener('touchstart', unlockAudio);
+
 function playSuccessSound() {
     try {
         const audio = new Audio('https://www.myinstants.com/media/sounds/success.mp3');
@@ -664,10 +599,10 @@ function showView(viewId) {
 const LEVEL_META = [
     { icon: '👋', title: 'Hello World' },
     { icon: '📦', title: '变量与数据类型' },
-    { icon: '�', title: '常量与 const' },
-    { icon: '�', title: '输入输出 cin/cout' },
+    { icon: '📌', title: '常量与 const' },
+    { icon: '⌨️', title: '输入输出 cin/cout' },
     { icon: '➕', title: '运算符' },
-    { icon: '�', title: '类型转换' },
+    { icon: '🪄', title: '类型转换' },
     { icon: '🎮', title: 'BOSS：简单计算器' },
     { icon: '🔀', title: 'if/else 条件判断' },
     { icon: '🔘', title: 'switch 语句' },
@@ -891,12 +826,38 @@ if (startLevelBtn) startLevelBtn.addEventListener('click', () => {
 if (levelModal) levelModal.addEventListener('click', (e) => {
     if (e.target === levelModal) closeLevelModal();
 });
-// ESC 关闭弹窗（关卡弹窗 + 存档弹窗）
+// ESC 关闭弹窗（关卡弹窗 + 通关弹窗 + 存档弹窗）
 document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (levelModal && levelModal.classList.contains('show')) closeLevelModal();
+    const clearM = document.getElementById('clear-modal');
+    if (clearM && clearM.classList.contains('show')) closeLevelClearModal();
     const statsM = document.getElementById('stats-modal');
     if (statsM && statsM.classList.contains('show')) closeStatsModal();
+});
+
+// 通关结算弹窗
+const clearModal       = document.getElementById('clear-modal');
+const closeClearBtn    = document.getElementById('close-clear');
+const clearReplayBtn   = document.getElementById('clear-replay');
+const clearMapBtn      = document.getElementById('clear-map');
+const clearNextBtn     = document.getElementById('clear-next');
+if (closeClearBtn) closeClearBtn.addEventListener('click', closeLevelClearModal);
+if (clearReplayBtn) clearReplayBtn.addEventListener('click', () => {
+    closeLevelClearModal();
+    loadKnowledgeStage();
+});
+if (clearMapBtn) clearMapBtn.addEventListener('click', () => {
+    closeLevelClearModal();
+    showView(MAP_VIEW_ID);
+});
+if (clearNextBtn) clearNextBtn.addEventListener('click', () => {
+    closeLevelClearModal();
+    // currentLevel 已在 showLevelClearModal 中推进，直接加载即可
+    loadKnowledgeStage();
+});
+if (clearModal) clearModal.addEventListener('click', (e) => {
+    if (e.target === clearModal) closeLevelClearModal();
 });
 
 // 存档管理弹窗

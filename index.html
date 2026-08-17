@@ -125,7 +125,7 @@
         </div>
     </div>
 
-    <!-- 存档管理弹窗（统计/成就/导出/导入/重置） -->
+    <!-- 存档管理弹窗（统计/导出/导入/重置） -->
     <div class="level-modal" id="stats-modal">
         <div class="modal-content stats-modal-content">
             <button class="close-btn" id="close-stats" type="button">✕</button>
@@ -139,8 +139,39 @@
         </div>
     </div>
 
-    <!-- 成就解锁提示浮窗 -->
-    <div class="achievement-toast" id="achievement-toast"></div>
+    <!-- 通关结算弹窗（星数/用时/尝试 + 下一关按钮） -->
+    <div class="level-modal" id="clear-modal">
+        <div class="modal-content clear-modal-content">
+            <button class="close-btn" id="close-clear" type="button">✕</button>
+            <div class="clear-header">
+                <div class="clear-emoji">🎉</div>
+                <h2 id="clear-title">恭喜通关！</h2>
+            </div>
+            <div class="clear-stars" id="clear-stars"></div>
+            <div class="clear-stats">
+                <div class="clear-stat">
+                    <span class="cs-icon">⏱️</span>
+                    <span class="cs-label">用时</span>
+                    <span class="cs-value" id="clear-time">0秒</span>
+                </div>
+                <div class="clear-stat">
+                    <span class="cs-icon">🔄</span>
+                    <span class="cs-label">尝试</span>
+                    <span class="cs-value" id="clear-attempts">1次</span>
+                </div>
+                <div class="clear-stat">
+                    <span class="cs-icon">⭐</span>
+                    <span class="cs-label">经验</span>
+                    <span class="cs-value" id="clear-exp">+30</span>
+                </div>
+            </div>
+            <div class="clear-actions">
+                <button type="button" class="clear-btn replay" id="clear-replay">🔁 重玩</button>
+                <button type="button" class="clear-btn map" id="clear-map">🗺️ 地图</button>
+                <button type="button" class="clear-btn next" id="clear-next">下一关 →</button>
+            </div>
+        </div>
+    </div>
 
     <script src="levels.js"></script>
     <script src="script.js"></script>
